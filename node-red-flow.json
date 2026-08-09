@@ -1,0 +1,101 @@
+[
+    {
+        "id": "tab-smart-railway",
+        "type": "tab",
+        "label": "Smart Railway Crossing",
+        "disabled": false,
+        "info": "Dual sensor HC-SR04 → Laravel Dashboard"
+    },
+
+    {
+        "id": "serial-arduino",
+        "type": "serial in",
+        "z": "tab-smart-railway",
+        "name": "Arduino Dual Sensor (COM3)",
+        "serial": "serial-config-arduino",
+        "x": 160, "y": 120,
+        "wires": [["func-parse-arduino"]]
+    },
+    {
+        "id": "serial-config-arduino",
+        "type": "serial-port",
+        "serialport": "COM3",
+        "serialbaud": "9600",
+        "databits": "8",
+        "parity": "none",
+        "stopbits": "1",
+        "waitfor": "",
+        "newline": "\\n",
+        "bin": "false",
+        "out": "char",
+        "addchar": "",
+        "responsetimeout": "10000"
+    },
+
+    {
+        "id": "func-parse-arduino",
+        "type": "function",
+        "z": "tab-smart-railway",
+        "name": "Parse & Build Sync Payload",
+        "func": "var raw = msg.payload.trim();\nif (!raw.startsWith('{')) return null;\n\ntry {\n    var d = JSON.parse(raw);\n\n    // Simpan di context untuk debug\n    flow.set('last_data', d);\n\n    var distApproach = d.distance_approach_cm || d.distance_cm || 999;\n    var distExit = d.distance_exit_cm || 999;\n    var crossingStatus = d.crossing_status || 'safe';\n    var gateState = d.gate_state || 'open';\n    var signalState = d.signal_state || 'green';\n\n    msg.payload = {\n        sensor: {\n            distance_cm          : distApproach,\n            distance_exit_cm     : distExit,\n            speed_cms            : d.speed_cms || 0,\n            event_type           : d.event_type || 'reading',\n            status               : d.status || 'normal'\n        },\n        barrier: {\n            state: gateState\n        },\n        signal: {\n            state: signalState\n        },\n        ai: {\n            is_train_detected  : d.is_train_detected === true || crossingStatus !== 'safe',\n            crossing_status    : crossingStatus,\n            confidence         : d.confidence || 98.0,\n            distance_km        : parseFloat((distApproach / 100000).toFixed(4)),\n            approach_speed_kmh : 0\n        }\n    };\n\n    return msg;\n} catch(e) {\n    node.warn('JSON parse error: ' + raw);\n    return null;\n}",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 420, "y": 120,
+        "wires": [["http-sync", "debug-parsed"]]
+    },
+
+    {
+        "id": "debug-parsed",
+        "type": "debug",
+        "z": "tab-smart-railway",
+        "name": "📦 Parsed Payload",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload.ai.crossing_status",
+        "targetType": "msg",
+        "x": 650, "y": 60, "wires": []
+    },
+
+    {
+        "id": "http-sync",
+        "type": "http request",
+        "z": "tab-smart-railway",
+        "name": "POST /api/v1/sync",
+        "method": "POST",
+        "ret": "obj",
+        "paytoqs": "ignore",
+        "url": "http://127.0.0.1:8000/api/v1/sync",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [
+            {"keyType": "str", "keyValue": "Content-Type", "valueType": "str", "valueValue": "application/json"},
+            {"keyType": "str", "keyValue": "Accept", "valueType": "str", "valueValue": "application/json"}
+        ],
+        "x": 660, "y": 120,
+        "wires": [["debug-response"]]
+    },
+
+    {
+        "id": "debug-response",
+        "type": "debug",
+        "z": "tab-smart-railway",
+        "name": "✅ Server Response",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": true,
+        "complete": "payload.message",
+        "targetType": "msg",
+        "x": 880, "y": 120, "wires": []
+    }
+]
