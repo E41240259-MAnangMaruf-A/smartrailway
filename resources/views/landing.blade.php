@@ -3,161 +3,339 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Smart Railway AI - Future of Railway Safety</title>
-    <!-- Fonts -->
+    <title>Smartcity Jember — Level Crossing Safety System</title>
+    <meta name="description" content="A dual-sensor barrier and signal system for unguarded rail crossings, built by student engineers from Indonesia and Korea.">
+
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
-    
+    <link href="https://fonts.googleapis.com/css2?family=Archivo+Expanded:wght@700;800;900&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    
+
     <style>
+        :root {
+            --ink: #12181D;
+            --blueprint: #0E3350;
+            --blueprint-2: #164468;
+            --paper: #EFE9DA;
+            --paper-2: #E4DCC6;
+            --steel: #90A0AC;
+            --red: #D8382C;
+            --amber: #E7A73C;
+            --green: #3E8F62;
+        }
         body {
-            font-family: 'Outfit', sans-serif;
-            background-color: #09090b; /* zinc-950 */
-            color: #f4f4f5; /* zinc-100 */
+            font-family: 'IBM Plex Sans', sans-serif;
+            background-color: var(--paper);
+            color: var(--ink);
         }
-        .font-mono {
-            font-family: 'JetBrains Mono', monospace;
+        .f-display { font-family: 'Archivo Expanded', sans-serif; }
+        .f-mono { font-family: 'IBM Plex Mono', monospace; }
+
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.001ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.001ms !important;
+            }
         }
-        .glass-panel {
-            background: rgba(24, 24, 27, 0.4);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid rgba(255, 255, 255, 0.05);
+
+        /* ---- blueprint grid backdrop ---- */
+        .grid-blueprint {
+            background-image:
+                linear-gradient(rgba(144,160,172,0.14) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(144,160,172,0.14) 1px, transparent 1px);
+            background-size: 32px 32px;
         }
-        .glass-nav {
-            background: rgba(9, 9, 11, 0.7);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        .grid-paper {
+            background-image:
+                linear-gradient(rgba(18,24,29,0.05) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(18,24,29,0.05) 1px, transparent 1px);
+            background-size: 28px 28px;
         }
-        .hero-glow {
-            position: absolute;
-            width: 600px;
-            height: 600px;
-            background: radial-gradient(circle, rgba(16,185,129,0.15) 0%, rgba(0,0,0,0) 70%);
-            top: -100px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: -1;
-            pointer-events: none;
+
+        /* ---- eyebrow / dimension-line label ---- */
+        .dim-label {
+            font-family: 'IBM Plex Mono', monospace;
+            font-size: 0.7rem;
+            letter-spacing: 0.18em;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.6rem;
         }
-        .animate-float {
-            animation: float 6s ease-in-out infinite;
+        .dim-label::before { content: ''; width: 22px; height: 1px; background: currentColor; opacity: .6; }
+
+        /* =========================================================
+           HERO CROSSING SIMULATION
+        ========================================================= */
+        .scene {
+            position: relative;
+            aspect-ratio: 16 / 9;
+            border-radius: 18px;
+            background: linear-gradient(180deg, #0B2A42 0%, #0E3350 60%, #123C5C 100%);
+            border: 1px solid rgba(239,233,218,0.12);
+            overflow: hidden;
         }
-        @keyframes float {
-            0% { transform: translateY(0px); }
-            50% { transform: translateY(-10px); }
-            100% { transform: translateY(0px); }
+        .scene-sky-line {
+            position: absolute; inset: 0;
+            background-image: linear-gradient(rgba(239,233,218,0.06) 1px, transparent 1px);
+            background-size: 100% 26px;
         }
+        .scene-road {
+            position: absolute; left: 42%; top: 0; bottom: 0; width: 16%;
+            background: rgba(239,233,218,0.06);
+            border-left: 1px dashed rgba(239,233,218,0.25);
+            border-right: 1px dashed rgba(239,233,218,0.25);
+        }
+        .scene-track {
+            position: absolute; left: 0; right: 0; top: 62%; height: 34px; transform: translateY(-50%);
+        }
+        .scene-rail {
+            position: absolute; left: 0; right: 0; height: 3px; background: rgba(239,233,218,0.55);
+        }
+        .scene-rail.top { top: 0; }
+        .scene-rail.bot { bottom: 0; }
+        .scene-ties {
+            position: absolute; inset: 0;
+            background-image: repeating-linear-gradient(90deg, rgba(239,233,218,0.35) 0 4px, transparent 4px 26px);
+            top: 50%; height: 6px; transform: translateY(-50%);
+        }
+
+        /* Post is short and sits right at trackside -- it's the pivot's
+           mounting stub, not a tall pole, so the arm's hinge lands at
+           road height instead of floating above the crossing. */
+        .scene-post {
+            position: absolute; width: 5px; height: 18px;
+            background: repeating-linear-gradient(180deg, var(--red) 0 6px, var(--paper) 6px 12px);
+            border-radius: 2px;
+        }
+        .scene-barrier-a { left: calc(42% - 5px); top: 51%; }
+        .scene-barrier-b { left: calc(58%); top: 51%; }
+
+        /* Each arm is roughly half the road gap -- closed, they meet
+           near the middle from opposite posts, instead of one arm
+           overshooting all the way across the other's side. */
+        .scene-arm {
+            position: absolute; width: 52px; height: 8px; border-radius: 3px;
+            background: repeating-linear-gradient(90deg, var(--red) 0 14px, var(--paper) 14px 28px);
+            box-shadow: 0 1px 0 rgba(0,0,0,0.3);
+            transform-origin: 4px 4px;
+            transition: transform 900ms cubic-bezier(.4,0,.2,1);
+        }
+        .scene-arm-a { left: calc(42% - 1px); top: calc(51% + 2px); transform: rotate(-82deg); }
+        .scene-arm-b { left: calc(58% - 1px); top: calc(51% + 2px); transform: rotate(82deg) scaleX(-1); transform-origin: 4px 4px; }
+
+        .scene[data-state="danger"] .scene-arm-a { transform: rotate(0deg); }
+        .scene[data-state="danger"] .scene-arm-b { transform: rotate(0deg) scaleX(-1); }
+
+        .scene-signal {
+            position: absolute; right: 8%; top: 12%;
+            display: flex; flex-direction: column; gap: 6px;
+            background: rgba(18,24,29,0.55);
+            border: 1px solid rgba(239,233,218,0.18);
+            padding: 8px; border-radius: 8px;
+        }
+        .lamp { width: 14px; height: 14px; border-radius: 50%; background: rgba(239,233,218,0.12); transition: all 300ms; }
+        .lamp.red { background: rgba(216,56,44,0.18); }
+        .lamp.amber { background: rgba(231,167,60,0.18); }
+        .lamp.green { background: rgba(62,143,98,0.18); }
+        .scene[data-state="danger"] .lamp.red { background: var(--red); box-shadow: 0 0 14px 3px rgba(216,56,44,0.8); }
+        .scene[data-state="warning"] .lamp.amber { background: var(--amber); box-shadow: 0 0 14px 3px rgba(231,167,60,0.8); }
+        .scene[data-state="safe"] .lamp.green { background: var(--green); box-shadow: 0 0 14px 3px rgba(62,143,98,0.8); }
+
+        .scene-train {
+            position: absolute; top: calc(62% - 17px); height: 34px; width: 96px;
+            background: var(--paper);
+            border-radius: 4px;
+            opacity: 0;
+        }
+        .scene-train::before {
+            content: '';
+            position: absolute; inset: 6px 8px; border-radius: 2px;
+            background-image: repeating-linear-gradient(90deg, rgba(18,24,29,0.35) 0 10px, transparent 10px 20px);
+        }
+        .scene[data-state="danger"].run-a .scene-train { left: -110px; opacity: 1; animation: trainA 3.4s linear forwards; }
+        .scene[data-state="danger"].run-b .scene-train { right: -110px; opacity: 1; animation: trainB 3.4s linear forwards; }
+        @keyframes trainA { from { left: -110px; } to { left: 110%; } }
+        @keyframes trainB { from { right: -110px; } to { right: 110%; } }
+
+        .ping { position: absolute; top: 62%; width: 46px; height: 46px; transform: translateY(-50%); border-radius: 50%; border: 1px solid rgba(239,233,218,0.35); opacity: 0; }
+        .ping.left { left: 6%; }
+        .ping.right { right: 6%; }
+        .scene[data-state] .ping { animation: ping 2.6s ease-out infinite; }
+        .ping.d2 { animation-delay: .5s !important; }
+        @keyframes ping { 0% { transform: translateY(-50%) scale(.4); opacity: .7; } 100% { transform: translateY(-50%) scale(1.5); opacity: 0; } }
+
+        /* ---- serial ticker ---- */
+        .ticker {
+            background: #0A2033; border: 1px solid rgba(239,233,218,0.14); border-radius: 10px;
+            padding: 12px 14px; height: 148px; overflow: hidden; position: relative;
+        }
+        .ticker-line { font-family: 'IBM Plex Mono', monospace; font-size: 0.72rem; line-height: 1.5rem; white-space: pre; color: rgba(239,233,218,0.55); }
+        .ticker-line.evt { color: var(--amber); }
+        .ticker-line.evt-danger { color: var(--red); }
+        .ticker-line.evt-safe { color: var(--green); }
+
+        /* =========================================================
+           ROSTER / MANIFEST
+        ========================================================= */
+        .roster-card {
+            border: 1px dashed rgba(18,24,29,0.28);
+            border-radius: 14px;
+            background: rgba(255,255,255,0.4);
+        }
+        .roster-avatar {
+            width: 100%; aspect-ratio: 1; border-radius: 10px;
+            border: 1px dashed rgba(18,24,29,0.3);
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'IBM Plex Mono', monospace; font-size: 0.65rem; color: rgba(18,24,29,0.4);
+            text-align: center; letter-spacing: 0.05em;
+        }
+        .manifest-row { border-bottom: 1px solid rgba(18,24,29,0.12); }
+        .manifest-row:last-child { border-bottom: none; }
+
+        /* =========================================================
+           ICONS (bespoke, schematic style — no icon library)
+        ========================================================= */
+        .icon-frame { width: 3rem; height: 3rem; border-radius: 10px; display: flex; align-items: center; justify-content: center; border: 1px solid rgba(239,233,218,0.18); }
     </style>
 </head>
-<body class="antialiased overflow-x-hidden selection:bg-emerald-500 selection:text-white">
+<body class="antialiased">
 
-    <!-- Navbar -->
-    <nav class="fixed w-full z-50 glass-nav transition-all duration-300">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="flex justify-between items-center h-20">
-                <!-- Logo -->
-                <div class="flex-shrink-0 flex items-center gap-3 cursor-pointer group">
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center text-zinc-900 shadow-[0_0_20px_rgba(16,185,129,0.4)] group-hover:shadow-[0_0_25px_rgba(16,185,129,0.6)] transition-all">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>
-                    </div>
-                    <span class="font-bold text-xl tracking-tight text-white group-hover:text-emerald-400 transition-colors">Smart Railway AI</span>
+    <!-- ============ NAV ============ -->
+    <nav class="fixed w-full z-50 backdrop-blur-md border-b" style="background: rgba(239,233,218,0.85); border-color: rgba(18,24,29,0.08);">
+        <div class="max-w-7xl mx-auto px-5 sm:px-8">
+            <div class="flex justify-between items-center h-16">
+                <a href="/" class="flex items-center gap-2.5">
+                    <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+                        <rect x="1" y="1" width="24" height="24" rx="4" stroke="var(--ink)" stroke-width="1.4"/>
+                        <line x1="4" y1="18" x2="22" y2="18" stroke="var(--ink)" stroke-width="1.4"/>
+                        <line x1="6.5" y1="18" x2="6.5" y2="15" stroke="var(--ink)" stroke-width="1.4"/>
+                        <line x1="10" y1="18" x2="10" y2="15" stroke="var(--ink)" stroke-width="1.4"/>
+                        <line x1="13.5" y1="18" x2="13.5" y2="15" stroke="var(--ink)" stroke-width="1.4"/>
+                        <rect x="16.5" y="6" width="6" height="9" rx="1" stroke="var(--ink)" stroke-width="1.4"/>
+                        <circle cx="19.5" cy="9.4" r="1.1" fill="var(--red)"/>
+                    </svg>
+                    <span class="f-mono text-[13px] font-semibold tracking-widest uppercase">Smartcity Jember</span>
+                </a>
+                <div class="hidden md:flex items-center gap-8 f-mono text-[12px] tracking-wide uppercase" style="color: rgba(18,24,29,0.65);">
+                    <a href="#team" class="hover:text-[var(--red)] transition-colors">Team</a>
+                    <a href="#institutions" class="hover:text-[var(--red)] transition-colors">Institutions</a>
+                    <a href="#how-it-works" class="hover:text-[var(--red)] transition-colors">How it works</a>
+                    <a href="#why" class="hover:text-[var(--red)] transition-colors">Why</a>
                 </div>
-
-                <!-- Desktop Menu -->
-                <div class="hidden md:flex items-center space-x-8">
-                    <a href="#" class="text-sm font-semibold text-emerald-400 border-b-2 border-emerald-500 pb-1">Platform</a>
-                    <a href="#" class="text-sm font-medium text-zinc-400 hover:text-white transition-colors">Technology</a>
-                    <a href="#" class="text-sm font-medium text-zinc-400 hover:text-white transition-colors">Safety Logic</a>
-                    <a href="#" class="text-sm font-medium text-zinc-400 hover:text-white transition-colors">Docs</a>
-                </div>
-
-                <!-- Auth / CTA -->
-                <div class="hidden md:flex items-center space-x-6">
-                    <a href="#" class="text-sm font-medium text-zinc-400 hover:text-white transition-colors">Operator Login</a>
-                    <a href="{{ url('/dashboard') }}" class="px-6 py-2.5 rounded-full bg-white text-zinc-900 text-sm font-bold hover:bg-zinc-200 transition-all transform hover:-translate-y-0.5 shadow-lg shadow-white/10">
-                        Launch Console
-                    </a>
-                </div>
+                <a href="{{ url('/dashboard') }}" class="f-mono text-[12px] uppercase tracking-wide px-4 py-2 rounded-md text-white" style="background: var(--ink);">
+                    Dashboard →
+                </a>
             </div>
         </div>
     </nav>
 
-    <!-- Hero Section -->
-    <section class="relative pt-32 pb-20 lg:pt-48 lg:pb-32 overflow-hidden min-h-screen flex items-center">
-        <div class="hero-glow"></div>
-        <!-- Grid background -->
-        <div class="absolute inset-0 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iNDAiIGhlaWdodD0iNDAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0wIDEwaDQwTTAgMjBoNDBNMCAzMGg0ME0xMCAwdjQwTTIwIDB2NDBNejAgMHY0MCIgc3Ryb2tlPSJyZ2JhKDI1NSwyNTUsMjU1LDAuMDMpIiBmaWxsPSJub25lIi8+Cjwvc3ZnPg==')] -z-10"></div>
-        
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 w-full">
-            <div class="lg:grid lg:grid-cols-12 gap-16 items-center">
-                <div class="lg:col-span-7 text-left">
-                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full glass-panel border-emerald-500/30 text-emerald-400 text-xs font-bold tracking-widest mb-6">
-                        <div class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></div>
-                        SYSTEM V2.0 ONLINE
-                    </div>
-
-                    <h1 class="text-5xl md:text-7xl font-extrabold tracking-tight text-white leading-[1.1] mb-6">
-                        Railway Safety, <br />
-                        <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">Automated by AI</span>
+    <!-- ============ HERO ============ -->
+    <section class="relative pt-28 pb-20 grid-blueprint" style="background: linear-gradient(180deg, var(--ink) 0%, var(--blueprint) 55%, var(--blueprint-2) 100%);">
+        <div class="max-w-7xl mx-auto px-5 sm:px-8">
+            <div class="grid lg:grid-cols-12 gap-12 items-start">
+                <div class="lg:col-span-6">
+                    <div class="dim-label text-[color:var(--steel)] mb-6">SMARTCITY JEMBER — LEVEL CROSSING SAFETY</div>
+                    <h1 class="f-display text-[2.4rem] leading-[1.08] sm:text-5xl sm:leading-[1.08] font-extrabold text-white uppercase">
+                        Most crossings here have no gate.
+                        <span style="color: var(--amber);">This one closes itself.</span>
                     </h1>
-                    
-                    <p class="mt-4 text-xl text-zinc-400 max-w-2xl mb-10 leading-relaxed font-light">
-                        Deploy industrial-grade IoT sensors paired with deep learning to eliminate human error. Sub-second response times. Zero accidents.
+                    <p class="mt-6 text-lg leading-relaxed max-w-lg" style="color: rgba(239,233,218,0.75);">
+                        A dual-sensor barrier and signal system for unguarded rail crossings —
+                        designed and built by student engineers from Indonesia and Korea, running on real hardware.
                     </p>
-                    
-                    <div class="flex flex-col sm:flex-row gap-4">
-                        <a href="{{ url('/dashboard') }}" class="px-8 py-4 rounded-full bg-emerald-500 text-zinc-950 font-bold text-lg hover:bg-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.3)] transition-all transform hover:-translate-y-1 flex items-center justify-center gap-2">
-                            Enter Command Center
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+                    <div class="mt-9 flex flex-wrap gap-4">
+                        <a href="{{ url('/dashboard') }}" class="px-6 py-3 rounded-md font-semibold text-sm" style="background: var(--amber); color: var(--ink);">
+                            Open live dashboard
                         </a>
-                        <a href="#" class="px-8 py-4 rounded-full glass-panel text-white border border-zinc-700 font-semibold text-lg hover:bg-zinc-800 transition-all flex items-center justify-center gap-2">
-                            <svg class="w-5 h-5 text-zinc-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                            Watch Simulation
+                        <a href="#how-it-works" class="px-6 py-3 rounded-md font-semibold text-sm border" style="border-color: rgba(239,233,218,0.3); color: white;">
+                            See how it works
                         </a>
                     </div>
                 </div>
 
-                <div class="lg:col-span-5 mt-16 lg:mt-0 relative animate-float">
-                    <!-- Futuristic Dashboard Card -->
-                    <div class="glass-panel rounded-2xl p-6 border border-zinc-800 shadow-2xl relative overflow-hidden">
-                        <div class="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-emerald-500 to-cyan-500"></div>
-                        
-                        <div class="flex justify-between items-center mb-6">
-                            <div class="text-xs text-zinc-400 font-mono tracking-wider uppercase">Live Telemetry - Node Alpha</div>
-                            <div class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.8)] animate-pulse"></div>
+                <div class="lg:col-span-6">
+                    <div class="dim-label text-[color:var(--steel)] mb-3">LIVE SIMULATION — NOT A RECORDING</div>
+                    <div class="scene run-a" id="scene" data-state="safe">
+                        <div class="scene-sky-line"></div>
+                        <div class="scene-road"></div>
+                        <div class="scene-track">
+                            <div class="scene-rail top"></div>
+                            <div class="scene-ties"></div>
+                            <div class="scene-rail bot"></div>
                         </div>
+                        <div class="ping left"></div>
+                        <div class="ping left d2"></div>
+                        <div class="ping right"></div>
+                        <div class="ping right d2"></div>
+                        <div class="scene-train"></div>
+                        <div class="scene-post scene-barrier-a"></div>
+                        <div class="scene-post scene-barrier-b"></div>
+                        <div class="scene-arm scene-arm-a"></div>
+                        <div class="scene-arm scene-arm-b"></div>
+                        <div class="scene-signal">
+                            <div class="lamp red"></div>
+                            <div class="lamp amber"></div>
+                            <div class="lamp green"></div>
+                        </div>
+                    </div>
 
-                        <div class="space-y-6">
-                            <!-- Metric 1 -->
-                            <div>
-                                <div class="flex justify-between text-sm mb-2">
-                                    <span class="text-zinc-500">Prediction Model</span>
-                                    <span class="text-emerald-400 font-mono">99.9% CONFIDENCE</span>
-                                </div>
-                                <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden">
-                                    <div class="h-full bg-emerald-500 w-[99.9%] shadow-[0_0_10px_rgba(16,185,129,0.5)]"></div>
-                                </div>
-                            </div>
+                    <div class="dim-label text-[color:var(--steel)] mt-5 mb-2">SERIAL MONITOR — TRAIN_GATE_FINAL.INO</div>
+                    <div class="ticker" id="ticker"></div>
+                </div>
+            </div>
+        </div>
+    </section>
 
-                            <!-- Metric 2 -->
-                            <div class="flex items-center gap-4 bg-zinc-900/50 rounded-xl p-4 border border-zinc-800/50">
-                                <div class="w-12 h-12 rounded-lg bg-emerald-500/10 flex items-center justify-center border border-emerald-500/20">
-                                    <svg class="w-6 h-6 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-                                </div>
-                                <div>
-                                    <div class="text-2xl font-bold text-white font-mono">0.012<span class="text-sm text-zinc-500">s</span></div>
-                                    <div class="text-xs text-zinc-500 uppercase tracking-wider">Actuation Latency</div>
-                                </div>
-                            </div>
-                            
-                            <!-- State -->
-                            <div class="bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-4 text-center">
-                                <div class="font-mono text-emerald-400 text-lg font-bold tracking-widest">GATES OPEN - SAFE</div>
-                            </div>
+    <!-- ============ TEAM ============ -->
+    <!-- TODO: swap the placeholder names/photos below for the real team roster before publishing. -->
+    <section id="team" class="py-24 grid-paper">
+        <div class="max-w-7xl mx-auto px-5 sm:px-8">
+            <div class="max-w-2xl mb-14">
+                <div class="dim-label mb-4" style="color: rgba(18,24,29,0.5);">THE TEAM</div>
+                <h2 class="f-display text-3xl sm:text-4xl font-extrabold uppercase">Two countries, one crossing.</h2>
+                <p class="mt-4 text-base" style="color: rgba(18,24,29,0.65);">
+                    Built during a joint capstone between Indonesian polytechnics and Kyungpook National University, Daegu.
+                    Roster below is a placeholder — swap in real names and photos.
+                </p>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-14">
+                <div>
+                    <div class="f-mono text-xs uppercase tracking-widest mb-5 pb-2 border-b-2" style="border-color: var(--red); color: var(--red);">Indonesia</div>
+                    <div class="grid grid-cols-2 gap-4">
+                        @foreach ([
+                            ['role' => 'Firmware & Sensors'],
+                            ['role' => 'Barrier Mechanics'],
+                            ['role' => 'Node-RED Integration'],
+                            ['role' => 'Dashboard (Laravel)'],
+                        ] as $m)
+                        <div class="roster-card p-3">
+                            <div class="roster-avatar mb-3">ADD<br>PHOTO</div>
+                            <div class="text-sm font-semibold">Team member name</div>
+                            <div class="f-mono text-[11px] mt-0.5" style="color: rgba(18,24,29,0.55);">{{ $m['role'] }}</div>
+                        </div>
+                        @endforeach
+                    </div>
+                </div>
+
+                <div>
+                    <div class="f-mono text-xs uppercase tracking-widest mb-5 pb-2 border-b-2" style="border-color: var(--blueprint); color: var(--blueprint);">Korea</div>
+                    <div class="grid grid-cols-2 gap-4">
+                        @foreach ([
+                            ['role' => 'Systems Design'],
+                            ['role' => 'Field Testing'],
+                            ['role' => 'Program Mentor'],
+                        ] as $m)
+                        <div class="roster-card p-3">
+                            <div class="roster-avatar mb-3">ADD<br>PHOTO</div>
+                            <div class="text-sm font-semibold">Team member name</div>
+                            <div class="f-mono text-[11px] mt-0.5" style="color: rgba(18,24,29,0.55);">{{ $m['role'] }}</div>
+                        </div>
+                        @endforeach
+                        <div class="roster-card p-3 flex flex-col items-center justify-center text-center" style="border-style: dashed;">
+                            <div class="f-mono text-[11px]" style="color: rgba(18,24,29,0.4);">+ ADD<br>MEMBER</div>
                         </div>
                     </div>
                 </div>
@@ -165,62 +343,290 @@
         </div>
     </section>
 
-    <!-- Core Technology Section -->
-    <section class="py-24 bg-zinc-900/50 border-y border-zinc-800/50 relative overflow-hidden">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-            <div class="text-center max-w-3xl mx-auto mb-20">
-                <h2 class="text-3xl md:text-5xl font-bold text-white mb-6">Intelligence at the Edge</h2>
-                <p class="text-lg text-zinc-400">Our modular architecture processes sensory data locally, executing split-second safety protocols without relying on cloud latency.</p>
+    <!-- ============ INSTITUTIONS + PARTNERS ============ -->
+    <section id="institutions" class="pb-24 grid-paper">
+        <div class="max-w-7xl mx-auto px-5 sm:px-8">
+            <div class="max-w-2xl mb-12">
+                <div class="dim-label mb-4" style="color: rgba(18,24,29,0.5);">INSTITUTIONS</div>
+                <h2 class="f-display text-3xl sm:text-4xl font-extrabold uppercase">Three campuses in Indonesia. One in Korea.</h2>
             </div>
 
-            <div class="grid md:grid-cols-3 gap-8">
-                <!-- Feature 1 -->
-                <div class="glass-panel rounded-2xl p-8 hover:bg-zinc-800/50 transition-colors duration-300 group">
-                    <div class="w-14 h-14 rounded-xl bg-zinc-800 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300 border border-zinc-700">
-                        <svg class="h-7 w-7 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"></path></svg>
+            <div class="rounded-2xl overflow-hidden border" style="border-color: rgba(18,24,29,0.14); background: rgba(255,255,255,0.55);">
+                @foreach ([
+                    ['name' => 'Politeknik Negeri Jember', 'note' => 'Pusat / PSDKU', 'place' => 'Jember, East Java · Indonesia'],
+                    ['name' => 'Politeknik Negeri Bandung', 'note' => 'Partner campus', 'place' => 'Bandung, West Java · Indonesia'],
+                    ['name' => 'Politeknik Negeri Sambas', 'note' => 'Partner campus', 'place' => 'Sambas, West Kalimantan · Indonesia'],
+                    ['name' => 'Kyungpook National University', 'note' => 'KNU', 'place' => 'Daegu · South Korea'],
+                ] as $i => $c)
+                <div class="manifest-row flex flex-col sm:flex-row sm:items-center justify-between px-6 py-5 gap-1">
+                    <div class="flex items-center gap-4">
+                        <span class="f-mono text-xs" style="color: rgba(18,24,29,0.35);">{{ str_pad($i + 1, 2, '0', STR_PAD_LEFT) }}</span>
+                        <div>
+                            <div class="font-semibold">{{ $c['name'] }}</div>
+                            <div class="f-mono text-[11px]" style="color: rgba(18,24,29,0.5);">{{ $c['note'] }}</div>
+                        </div>
                     </div>
-                    <h3 class="text-xl font-bold text-white mb-3">Ultrasonic Arrays</h3>
-                    <p class="text-zinc-400 leading-relaxed text-sm">Industrial-grade distance sensing ensures absolute precision in tracking approaching mass up to 5km away.</p>
+                    <div class="f-mono text-xs uppercase tracking-wide" style="color: rgba(18,24,29,0.55);">{{ $c['place'] }}</div>
                 </div>
-                
-                <!-- Feature 2 -->
-                <div class="glass-panel rounded-2xl p-8 hover:bg-zinc-800/50 transition-colors duration-300 group relative">
-                    <div class="absolute -inset-0.5 bg-gradient-to-r from-emerald-500 to-cyan-500 rounded-2xl opacity-0 group-hover:opacity-20 transition duration-500 blur-sm"></div>
-                    <div class="w-14 h-14 rounded-xl bg-emerald-500/10 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300 border border-emerald-500/20 relative z-10">
-                        <svg class="h-7 w-7 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
-                    </div>
-                    <h3 class="text-xl font-bold text-white mb-3 relative z-10">Predictive Machine Learning</h3>
-                    <p class="text-zinc-400 leading-relaxed text-sm relative z-10">Random Forest models continuously learn and adapt to environmental noise, guaranteeing 99.8% prediction accuracy.</p>
-                </div>
+                @endforeach
+            </div>
 
-                <!-- Feature 3 -->
-                <div class="glass-panel rounded-2xl p-8 hover:bg-zinc-800/50 transition-colors duration-300 group">
-                    <div class="w-14 h-14 rounded-xl bg-zinc-800 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300 border border-zinc-700">
-                        <svg class="h-7 w-7 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
-                    </div>
-                    <h3 class="text-xl font-bold text-white mb-3">Automated Interlocks</h3>
-                    <p class="text-zinc-400 leading-relaxed text-sm">Direct hardware control of barrier servos and signaling lights ensures foolproof deployment when thresholds are breached.</p>
+            <div class="mt-10 flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-8">
+                <div class="f-mono text-[11px] uppercase tracking-widest" style="color: rgba(18,24,29,0.45);">Supported by</div>
+                <div class="flex flex-wrap items-center gap-x-8 gap-y-2">
+                    <span class="font-semibold text-sm">NIA <span class="font-normal" style="color: rgba(18,24,29,0.55);">— National Information Society Agency, Korea</span></span>
+                    <span class="font-semibold text-sm">World Friends Korea</span>
                 </div>
             </div>
         </div>
     </section>
 
-    <!-- Footer -->
-    <footer class="bg-zinc-950 border-t border-zinc-900 py-12">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col md:flex-row justify-between items-center gap-6">
-            <div class="flex items-center gap-2">
-                <div class="w-6 h-6 rounded bg-emerald-500/20 flex items-center justify-center">
-                    <svg class="h-4 w-4 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg>
-                </div>
-                <span class="text-zinc-500 font-semibold text-sm">© 2024 Smart Railway AI</span>
+    <!-- ============ HOW IT WORKS ============ -->
+    <section id="how-it-works" class="py-24 grid-blueprint" style="background: var(--blueprint);">
+        <div class="max-w-7xl mx-auto px-5 sm:px-8">
+            <div class="max-w-2xl mb-14">
+                <div class="dim-label mb-4" style="color: var(--steel);">HOW IT WORKS</div>
+                <h2 class="f-display text-3xl sm:text-4xl font-extrabold uppercase text-white">Three states. No guessing.</h2>
+                <p class="mt-4 text-base" style="color: rgba(239,233,218,0.7);">
+                    Two ultrasonic sensors, one on each side of the crossing, feed a debounced state machine —
+                    the same one running the simulation above.
+                </p>
             </div>
-            <div class="flex gap-8 text-sm text-zinc-500 font-medium">
-                <a href="#" class="hover:text-emerald-400 transition-colors">Documentation</a>
-                <a href="#" class="hover:text-emerald-400 transition-colors">API Reference</a>
-                <a href="#" class="hover:text-emerald-400 transition-colors">System Status</a>
+
+            <div class="grid md:grid-cols-3 gap-6">
+                <!-- SAFE -->
+                <div class="rounded-2xl p-7 border" style="background: rgba(239,233,218,0.04); border-color: rgba(62,143,98,0.35);">
+                    <div class="icon-frame mb-6" style="background: rgba(62,143,98,0.12); border-color: rgba(62,143,98,0.4);">
+                        <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+                            <line x1="3" y1="21" x2="23" y2="21" stroke="var(--green)" stroke-width="1.6"/>
+                            <line x1="6" y1="21" x2="6" y2="18" stroke="var(--green)" stroke-width="1.6"/>
+                            <line x1="10" y1="21" x2="10" y2="18" stroke="var(--green)" stroke-width="1.6"/>
+                            <line x1="14" y1="21" x2="14" y2="18" stroke="var(--green)" stroke-width="1.6"/>
+                            <rect x="6.5" y="4" width="3" height="13" rx="1" stroke="var(--green)" stroke-width="1.6"/>
+                        </svg>
+                    </div>
+                    <div class="f-mono text-xs tracking-widest mb-2" style="color: var(--green);">STATE 01 — SAFE</div>
+                    <p class="text-sm leading-relaxed" style="color: rgba(239,233,218,0.75);">
+                        Gate up, lights green. Both sensors read a real, valid distance above the danger threshold —
+                        confirmed over several readings in a row, not just one lucky ping.
+                    </p>
+                </div>
+
+                <!-- WARNING -->
+                <div class="rounded-2xl p-7 border" style="background: rgba(239,233,218,0.04); border-color: rgba(231,167,60,0.35);">
+                    <div class="icon-frame mb-6" style="background: rgba(231,167,60,0.12); border-color: rgba(231,167,60,0.4);">
+                        <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+                            <circle cx="13" cy="13" r="2" fill="var(--amber)"/>
+                            <circle cx="13" cy="13" r="6.5" stroke="var(--amber)" stroke-width="1.4" opacity="0.7"/>
+                            <circle cx="13" cy="13" r="11" stroke="var(--amber)" stroke-width="1.2" opacity="0.35"/>
+                        </svg>
+                    </div>
+                    <div class="f-mono text-xs tracking-widest mb-2" style="color: var(--amber);">STATE 02 — WARNING</div>
+                    <p class="text-sm leading-relaxed" style="color: rgba(239,233,218,0.75);">
+                        Something's close. A sensor holds a near reading — or drops out entirely, which counts as
+                        danger too, never as safe — for enough consecutive checks to rule out noise.
+                    </p>
+                </div>
+
+                <!-- DANGER -->
+                <div class="rounded-2xl p-7 border" style="background: rgba(239,233,218,0.04); border-color: rgba(216,56,44,0.35);">
+                    <div class="icon-frame mb-6" style="background: rgba(216,56,44,0.12); border-color: rgba(216,56,44,0.4);">
+                        <svg width="26" height="26" viewBox="0 0 26 26" fill="none">
+                            <line x1="3" y1="21" x2="23" y2="21" stroke="var(--red)" stroke-width="1.6"/>
+                            <rect x="5.5" y="16.5" width="15" height="3" rx="1" stroke="var(--red)" stroke-width="1.6"/>
+                            <path d="M11 21.5v2.2M15 21.5v2.2" stroke="var(--red)" stroke-width="1.6"/>
+                            <path d="M9.5 12.5h7v2.5a3.5 3.5 0 01-7 0v-2.5z" stroke="var(--red)" stroke-width="1.6"/>
+                            <path d="M11 12.5V9.8a2 2 0 014 0v2.7" stroke="var(--red)" stroke-width="1.6"/>
+                        </svg>
+                    </div>
+                    <div class="f-mono text-xs tracking-widest mb-2" style="color: var(--red);">STATE 03 — DANGER</div>
+                    <p class="text-sm leading-relaxed" style="color: rgba(239,233,218,0.75);">
+                        Gate down, lights red. The barrier won't lift again until the far sensor first sees the
+                        train arrive, then genuinely reports it's gone — not one stray reading.
+                    </p>
+                </div>
+            </div>
+
+            <div class="mt-6 rounded-2xl p-6 border flex items-start gap-4" style="background: rgba(239,233,218,0.03); border-color: rgba(239,233,218,0.14);">
+                <svg width="30" height="30" viewBox="0 0 30 30" fill="none" class="shrink-0 mt-0.5">
+                    <path d="M6 15 L13 15" stroke="var(--steel)" stroke-width="1.6" marker-end="url(#arrow)"/>
+                    <path d="M24 15 L17 15" stroke="var(--steel)" stroke-width="1.6" marker-end="url(#arrow)"/>
+                    <rect x="13" y="7" width="4" height="16" rx="1" stroke="var(--steel)" stroke-width="1.4"/>
+                    <defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="var(--steel)"/></marker></defs>
+                </svg>
+                <p class="text-sm leading-relaxed" style="color: rgba(239,233,218,0.7);">
+                    <span class="font-semibold text-white">Either direction.</span>
+                    Whichever sensor sees a train first becomes the entry side for that crossing — the other side
+                    is what the system watches for the train to clear. No sensor is permanently "approach" or "exit."
+                </p>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============ WHY ============ -->
+    <section id="why" class="py-24 grid-paper">
+        <div class="max-w-7xl mx-auto px-5 sm:px-8">
+            <div class="grid lg:grid-cols-2 gap-14 items-center">
+                <div>
+                    <div class="dim-label mb-4" style="color: rgba(18,24,29,0.5);">WHY THIS EXISTS</div>
+                    <h2 class="f-display text-3xl sm:text-4xl font-extrabold uppercase leading-tight">
+                        Most level crossings in Indonesia have no barrier at all.
+                    </h2>
+                    <p class="mt-6 text-base leading-relaxed" style="color: rgba(18,24,29,0.7);">
+                        Across Java and beyond, a huge share of level crossings are marked with nothing more than a
+                        sign — no arm, no light, no warning bell. Drivers judge the gap between themselves and an
+                        oncoming train on sight alone. When they judge wrong, there's no second warning.
+                    </p>
+                    <p class="mt-4 text-base leading-relaxed" style="color: rgba(18,24,29,0.7);">
+                        We built one crossing that watches for itself. Every campus on this page is trying to build more.
+                    </p>
+                    <a href="{{ url('/dashboard') }}" class="mt-8 inline-flex items-center gap-2 px-6 py-3 rounded-md font-semibold text-sm text-white" style="background: var(--red);">
+                        See it running live
+                    </a>
+                </div>
+
+                <!-- Original site-survey style illustration — not a photograph. -->
+                <div class="rounded-2xl border p-6" style="border-color: rgba(18,24,29,0.14); background: rgba(255,255,255,0.5);">
+                    <div class="f-mono text-[11px] uppercase tracking-widest mb-4" style="color: rgba(18,24,29,0.45);">Site survey — unguarded crossing</div>
+                    <svg viewBox="0 0 480 300" class="w-full h-auto">
+                        <rect x="0" y="0" width="480" height="300" fill="none"/>
+                        <!-- road -->
+                        <rect x="170" y="0" width="70" height="300" fill="rgba(18,24,29,0.05)"/>
+                        <line x1="205" y1="0" x2="205" y2="300" stroke="rgba(18,24,29,0.25)" stroke-width="1.5" stroke-dasharray="8 8"/>
+                        <!-- tracks -->
+                        <line x1="0" y1="150" x2="480" y2="150" stroke="rgba(18,24,29,0.55)" stroke-width="2.5"/>
+                        <line x1="0" y1="164" x2="480" y2="164" stroke="rgba(18,24,29,0.55)" stroke-width="2.5"/>
+                        <g stroke="rgba(18,24,29,0.4)" stroke-width="2">
+                            <line x1="20" y1="146" x2="20" y2="168"/><line x1="60" y1="146" x2="60" y2="168"/>
+                            <line x1="100" y1="146" x2="100" y2="168"/><line x1="140" y1="146" x2="140" y2="168"/>
+                            <line x1="270" y1="146" x2="270" y2="168"/><line x1="310" y1="146" x2="310" y2="168"/>
+                            <line x1="350" y1="146" x2="350" y2="168"/><line x1="390" y1="146" x2="390" y2="168"/>
+                            <line x1="430" y1="146" x2="430" y2="168"/><line x1="460" y1="146" x2="460" y2="168"/>
+                        </g>
+                        <!-- missing barrier ghost -->
+                        <g opacity="0.35" stroke="var(--red)" stroke-dasharray="3 4">
+                            <line x1="150" y1="60" x2="150" y2="140" stroke-width="2"/>
+                            <line x1="150" y1="70" x2="230" y2="70" stroke-width="4"/>
+                        </g>
+                        <text x="242" y="66" class="f-mono" font-size="10" fill="var(--red)">NO BARRIER INSTALLED</text>
+                        <!-- car -->
+                        <rect x="180" y="200" width="30" height="18" rx="3" fill="rgba(18,24,29,0.55)"/>
+                        <circle cx="188" cy="220" r="3.5" fill="rgba(18,24,29,0.7)"/>
+                        <circle cx="202" cy="220" r="3.5" fill="rgba(18,24,29,0.7)"/>
+                        <!-- dimension callouts -->
+                        <g class="f-mono" font-size="9" fill="rgba(18,24,29,0.55)">
+                            <line x1="0" y1="255" x2="470" y2="255" stroke="rgba(18,24,29,0.3)" stroke-width="1"/>
+                            <text x="10" y="270">SITE: AT-GRADE CROSSING</text>
+                            <text x="330" y="270">GATES: 0 ACTIVE</text>
+                        </g>
+                        <g class="f-mono" font-size="9" fill="rgba(18,24,29,0.55)">
+                            <text x="10" y="30">JEMBER, EAST JAVA</text>
+                        </g>
+                    </svg>
+                    <p class="mt-4 text-xs" style="color: rgba(18,24,29,0.5);">
+                        Illustrative diagram, not a photograph of a real incident.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ============ FOOTER ============ -->
+    <footer class="py-10" style="background: var(--ink);">
+        <div class="max-w-7xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="f-mono text-[11px] uppercase tracking-widest" style="color: rgba(239,233,218,0.5);">
+                Smartcity Jember · Level Crossing Safety System
+            </div>
+            <div class="f-mono text-[11px] uppercase tracking-widest flex gap-6" style="color: rgba(239,233,218,0.5);">
+                <a href="{{ url('/dashboard') }}" class="hover:text-white transition-colors">Dashboard</a>
+                <a href="#institutions" class="hover:text-white transition-colors">Institutions</a>
             </div>
         </div>
     </footer>
 
+    <script>
+    (function () {
+        const scene = document.getElementById('scene');
+        const ticker = document.getElementById('ticker');
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+        function rnd(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+
+        function addLine(text, cls) {
+            const line = document.createElement('div');
+            line.className = 'ticker-line' + (cls ? ' ' + cls : '');
+            line.textContent = text;
+            ticker.appendChild(line);
+            while (ticker.children.length > 6) ticker.removeChild(ticker.firstChild);
+            ticker.scrollTop = ticker.scrollHeight;
+        }
+
+        function readingLine(state, entrySide) {
+            const far = () => rnd(260, 320);
+            const near = () => rnd(4, 14);
+            let a, b, trigA, trigB;
+            if (state === 'safe') { a = far(); b = far(); trigA = 'no'; trigB = 'no'; }
+            if (state === 'warning') {
+                if (entrySide === 'A') { a = near(); b = far(); trigA = 'YES'; trigB = 'no'; }
+                else { a = far(); b = near(); trigA = 'no'; trigB = 'YES'; }
+            }
+            if (state === 'danger') {
+                if (entrySide === 'A') { a = -1; b = far(); trigA = 'YES'; trigB = 'no'; }
+                else { a = far(); b = -1; trigA = 'no'; trigB = 'YES'; }
+            }
+            return `[state=${state.toUpperCase()}] A=${a}cm (trig=${trigA})  B=${b}cm (trig=${trigB})`;
+        }
+
+        if (reduced) {
+            scene.setAttribute('data-state', 'safe');
+            addLine(readingLine('safe'));
+            addLine('SIMULATION PAUSED — REDUCED MOTION ENABLED', 'evt');
+            return;
+        }
+
+        let entrySide = 'A';
+        let tickTimer = null;
+        const timers = [];
+        const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
+
+        function startTicking(state) {
+            clearInterval(tickTimer);
+            tickTimer = setInterval(() => addLine(readingLine(state, entrySide)), 550);
+        }
+
+        function cycle() {
+            entrySide = Math.random() < 0.5 ? 'A' : 'B';
+            scene.setAttribute('data-state', 'safe');
+            scene.classList.remove('run-a', 'run-b');
+            startTicking('safe');
+
+            later(() => {
+                scene.setAttribute('data-state', 'warning');
+                addLine(`==> SAFE -> WARNING (entry=${entrySide})`, 'evt');
+                startTicking('warning');
+            }, 3200);
+
+            later(() => {
+                scene.setAttribute('data-state', 'danger');
+                scene.classList.add(entrySide === 'A' ? 'run-a' : 'run-b');
+                addLine('==> WARNING -> DANGER (closing gate now)', 'evt-danger');
+                startTicking('danger');
+            }, 3200 + 2000);
+
+            later(() => {
+                addLine(`==> DANGER -> SAFE (exit cleared, opening gate)`, 'evt-safe');
+                clearInterval(tickTimer);
+            }, 3200 + 2000 + 3400);
+
+            later(cycle, 3200 + 2000 + 3400 + 700);
+        }
+
+        // Dev/QA hook: window.__stopScene() halts the auto-cycle cleanly
+        // so the state machine can be inspected frame-by-frame.
+        window.__stopScene = () => { timers.forEach(clearTimeout); clearInterval(tickTimer); };
+
+        cycle();
+    })();
+    </script>
 </body>
 </html>

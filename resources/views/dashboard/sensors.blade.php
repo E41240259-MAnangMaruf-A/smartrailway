@@ -1,6 +1,10 @@
 @extends('layouts.dashboard')
 
 @section('content')
+@php
+    $updatedAt      = $latestSensor?->recorded_at ?? null;
+    $isDisconnected = !$updatedAt || $updatedAt->diffInSeconds(now()) > 6;
+@endphp
 <div class="max-w-6xl mx-auto">
     <!-- Header -->
     <div class="mb-8 relative z-10">
@@ -18,7 +22,7 @@
                 <div class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
             </div>
             <div class="flex items-baseline gap-1">
-                <span id="s-dist-approach" class="text-4xl font-extrabold text-zinc-800 tracking-tight">—</span>
+                <span id="s-dist-approach" class="text-4xl font-extrabold {{ $isDisconnected ? 'text-zinc-300' : 'text-zinc-800' }} tracking-tight">{{ $isDisconnected ? '—' : (round($latestSensor->distance_cm) ?? '—') }}</span>
                 <span class="text-xs text-zinc-500 font-semibold">cm</span>
             </div>
             <p class="text-[10px] text-zinc-400 mt-2 font-mono uppercase tracking-wider">Pin TRIG=11 / ECHO=12</p>
@@ -31,7 +35,7 @@
                 <div class="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
             </div>
             <div class="flex items-baseline gap-1">
-                <span id="s-dist-exit" class="text-4xl font-extrabold text-zinc-800 tracking-tight">—</span>
+                <span id="s-dist-exit" class="text-4xl font-extrabold {{ $isDisconnected ? 'text-zinc-300' : 'text-zinc-800' }} tracking-tight">{{ $isDisconnected ? '—' : (round($latestSensor->distance_exit_cm) ?? '—') }}</span>
                 <span class="text-xs text-zinc-500 font-semibold">cm</span>
             </div>
             <p class="text-[10px] text-zinc-400 mt-2 font-mono uppercase tracking-wider">Pin TRIG=6 / ECHO=7</p>
@@ -40,9 +44,9 @@
         <!-- Status -->
         <div class="bg-white/80 backdrop-blur-md rounded-2xl border border-white shadow-sm p-6 relative overflow-hidden hover:shadow-md transition-all">
             <h3 class="text-[10px] font-bold text-zinc-400 tracking-widest uppercase mb-2">Crossing Status</h3>
-            <div id="s-status-badge" class="inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-lg text-sm font-bold uppercase tracking-wide">
-                <div class="w-2 h-2 bg-emerald-500 rounded-full"></div>
-                SAFE
+            <div id="s-status-badge" class="inline-flex items-center gap-2 {{ $isDisconnected ? 'bg-zinc-100 text-zinc-500 border-zinc-300' : 'bg-emerald-50 text-emerald-700 border-emerald-200' }} border px-3 py-1.5 rounded-lg text-sm font-bold uppercase tracking-wide">
+                <div class="w-2 h-2 {{ $isDisconnected ? 'bg-zinc-400' : 'bg-emerald-500' }} rounded-full"></div>
+                {{ $isDisconnected ? 'DISCONNECTED' : 'SAFE' }}
             </div>
             <p class="text-[10px] text-zinc-400 mt-3 font-mono">From AI Prediction</p>
         </div>
@@ -81,9 +85,9 @@
                 <span>THRESHOLD: 50cm</span>
                 <span>400 cm (FAR)</span>
             </div>
-            <div id="s1-trigger" class="mt-4 flex items-center gap-2 text-sm font-bold text-emerald-600">
-                <div class="w-2.5 h-2.5 bg-emerald-500 rounded-full"></div>
-                CLEAR — No Object Detected
+            <div id="s1-trigger" class="mt-4 flex items-center gap-2 text-sm font-bold {{ $isDisconnected ? 'text-zinc-400' : 'text-emerald-600' }}">
+                <div class="w-2.5 h-2.5 {{ $isDisconnected ? 'bg-zinc-400' : 'bg-emerald-500' }} rounded-full"></div>
+                {{ $isDisconnected ? 'DISCONNECTED — No signal from Arduino' : 'CLEAR — No Object Detected' }}
             </div>
         </div>
 
@@ -110,9 +114,9 @@
                 <span>THRESHOLD: 50cm</span>
                 <span>400 cm (FAR)</span>
             </div>
-            <div id="s2-trigger" class="mt-4 flex items-center gap-2 text-sm font-bold text-blue-600">
-                <div class="w-2.5 h-2.5 bg-blue-500 rounded-full"></div>
-                STANDBY — Waiting for Exit Signal
+            <div id="s2-trigger" class="mt-4 flex items-center gap-2 text-sm font-bold {{ $isDisconnected ? 'text-zinc-400' : 'text-blue-600' }}">
+                <div class="w-2.5 h-2.5 {{ $isDisconnected ? 'bg-zinc-400' : 'bg-blue-500' }} rounded-full"></div>
+                {{ $isDisconnected ? 'DISCONNECTED — No signal from Arduino' : 'STANDBY — Waiting for Exit Signal' }}
             </div>
         </div>
     </div>
@@ -163,15 +167,40 @@
 </div>
 
 <script>
+const SENSOR_STALE_MS = 6000;
+
+function setSensorsDisconnected() {
+    document.getElementById('s-dist-approach').innerText = '—';
+    document.getElementById('s-dist-approach').className = 'text-4xl font-extrabold text-zinc-300 tracking-tight';
+    document.getElementById('s-dist-exit').innerText = '—';
+    document.getElementById('s-dist-exit').className = 'text-4xl font-extrabold text-zinc-300 tracking-tight';
+
+    const badge = document.getElementById('s-status-badge');
+    badge.className = 'inline-flex items-center gap-2 bg-zinc-100 text-zinc-500 border border-zinc-300 px-3 py-1.5 rounded-lg text-sm font-bold uppercase tracking-wide';
+    badge.innerHTML = '<div class="w-2 h-2 bg-zinc-400 rounded-full"></div>DISCONNECTED';
+
+    ['s1', 's2'].forEach(prefix => {
+        const el  = document.getElementById(prefix + '-val');
+        const bar = document.getElementById(prefix + '-bar');
+        const trig = document.getElementById(prefix + '-trigger');
+        el.innerText = '—';
+        el.className = 'text-5xl font-extrabold text-zinc-300 tracking-tight';
+        bar.style.width = '0%';
+        bar.className = 'h-full bg-zinc-300 rounded-full transition-all duration-500';
+        trig.innerHTML = '<div class="w-2.5 h-2.5 bg-zinc-400 rounded-full"></div><span class="text-zinc-400">DISCONNECTED — No signal from Arduino</span>';
+    });
+}
+
 function fetchSensorData() {
     fetch('/api/v1/dashboard/latest')
         .then(r => r.json())
         .then(data => {
-            if (!data.success) return;
+            if (!data.success) { setSensorsDisconnected(); return; }
             const sensor = data.latestSensor;
             const pred   = data.latestPrediction;
 
-            if (!sensor) return;
+            const ageMs = sensor?.recorded_at ? (new Date(data.server_time) - new Date(sensor.recorded_at)) : Infinity;
+            if (!sensor || ageMs > SENSOR_STALE_MS) { setSensorsDisconnected(); return; }
 
             const dA = Math.round(sensor.distance_cm || 999);
             const dE = Math.round(sensor.distance_exit_cm || 999);
@@ -225,7 +254,8 @@ function fetchSensorData() {
                 badge.className = 'inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1.5 rounded-lg text-sm font-bold uppercase tracking-wide';
                 badge.innerHTML = '<div class="w-2 h-2 bg-emerald-500 rounded-full"></div>SAFE';
             }
-        });
+        })
+        .catch(() => setSensorsDisconnected());
 }
 document.addEventListener('DOMContentLoaded', () => {
     fetchSensorData();

@@ -38,39 +38,30 @@ class NodeRedController extends Controller
         $dist     = is_numeric($dist) ? (float) $dist : 999.0;
         $distExit = is_numeric($distExit) ? (float) $distExit : 999.0;
 
+        // --- Percaya ke state yang dikirim Arduino, JANGAN dihitung ulang di sini ---
+        // Arduino sudah punya debounce (butuh beberapa bacaan berturut-turut sebelum
+        // dianggap valid), fail-safe (timeout sensor dianggap bahaya), dan sekarang
+        // dukungan 2 arah (sisi mana pun bisa jadi entry/exit tergantung datangnya
+        // kereta dari mana). Threshold jarak (50cm) & logic if/elseif yang lama di
+        // sini tidak tahu apa-apa soal itu semua -- dia recompute pakai angka jarak
+        // mentah dan selalu anggap sensor pertama = "approach", jadi hasilnya bisa
+        // beda dari kondisi gate fisik yang sebenarnya, apalagi untuk kereta dari
+        // arah sebaliknya. Server di sini cuma mencatat apa yang dilaporkan device.
         $status         = $request->input('status', $request->input('sensor.status', 'normal'));
         $crossingStatus = $request->input('crossing_status', $request->input('ai.crossing_status', 'safe'));
         $barrierState   = $request->input('gate_state', $request->input('barrier.state', 'open'));
         $signalState    = $request->input('signal_state', $request->input('signal.state', 'green'));
         $eventType      = $request->input('event_type', $request->input('sensor.event_type', 'reading'));
 
-        // --- Pengunci Otomatis (Fail-Safe), dihitung ulang di server, tidak percaya begitu saja pada field 'status' dari device ---
-        $approachDetected = ($dist > 0 && $dist <= 50);
-        $exitDetected     = ($distExit > 0 && $distExit <= 50);
-
-        // PENTING: pakai elseif, bukan dua if terpisah.
-        // Kalau kebetulan dua sensor sama-sama membaca <=50cm di waktu yang sama
-        // (mis. noise), DANGER tetap menang -- tidak langsung ketimpa jadi SAFE.
-        if ($approachDetected) {
-            // 1. Sensor 1 (Approach) mendeteksi objek -> DANGER
-            $status         = 'danger';
-            $crossingStatus = 'danger';
-            $barrierState   = 'closed';
-            $signalState    = 'red';
-            $eventType      = 'proximity_alert';
-        } elseif ($exitDetected) {
-            // 2. Sensor 2 (Exit) mendeteksi objek -> SAFE kembali
-            $status         = 'normal';
-            $crossingStatus = 'safe';
-            $barrierState   = 'open';
-            $signalState    = 'green';
-            $eventType      = 'exit_detected';
-        }
+        // 'A' / 'B' -- which sonar the current crossing entered from ('none' when SAFE).
+        $entrySide = $request->input('entry_side', $request->input('sensor.entry_side', 'none'));
+        $entrySide = in_array($entrySide, ['A', 'B'], true) ? $entrySide : null;
 
         // 1. Simpan Sensor
         $sensorReading = SensorReading::create([
             'distance_cm'      => $dist,
             'distance_exit_cm' => $distExit,
+            'entry_side'       => $entrySide,
             'speed_cms'        => $request->input('speed_cms', $request->input('sensor.speed_cms', 0)),
             'event_type'       => $eventType,
             'status'           => $status,

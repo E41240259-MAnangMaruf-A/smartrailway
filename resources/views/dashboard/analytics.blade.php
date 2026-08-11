@@ -1,6 +1,10 @@
 @extends('layouts.dashboard')
 
 @section('content')
+@php
+    $latestPredictedAt = $predictionHistory?->first()?->predicted_at ?? null;
+    $isAiDisconnected   = !$latestPredictedAt || $latestPredictedAt->diffInSeconds(now()) > 6;
+@endphp
 <div class="max-w-6xl mx-auto">
 
     <!-- Header -->
@@ -14,20 +18,20 @@
 
         <div class="bg-white/80 backdrop-blur-md rounded-2xl border border-white shadow-sm p-6">
             <h3 class="text-[10px] font-bold text-zinc-400 tracking-widest uppercase mb-3">Current AI Status</h3>
-            <div id="ai-status-badge" class="inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-2 rounded-xl font-bold text-lg uppercase">
-                <div class="w-3 h-3 bg-emerald-500 rounded-full animate-pulse"></div>
-                SAFE
+            <div id="ai-status-badge" class="inline-flex items-center gap-2 {{ $isAiDisconnected ? 'bg-zinc-100 text-zinc-500 border-zinc-300' : 'bg-emerald-50 text-emerald-700 border-emerald-200' }} border px-3 py-2 rounded-xl font-bold text-lg uppercase">
+                <div class="w-3 h-3 {{ $isAiDisconnected ? 'bg-zinc-400' : 'bg-emerald-500 animate-pulse' }} rounded-full"></div>
+                {{ $isAiDisconnected ? 'DISCONNECTED' : 'SAFE' }}
             </div>
         </div>
 
         <div class="bg-white/80 backdrop-blur-md rounded-2xl border border-white shadow-sm p-6">
             <h3 class="text-[10px] font-bold text-zinc-400 tracking-widest uppercase mb-3">AI Confidence</h3>
             <div class="flex items-baseline gap-1">
-                <span id="ai-confidence" class="text-4xl font-extrabold text-zinc-800">98.0</span>
+                <span id="ai-confidence" class="text-4xl font-extrabold {{ $isAiDisconnected ? 'text-zinc-300' : 'text-zinc-800' }}">{{ $isAiDisconnected ? '—' : '98.0' }}</span>
                 <span class="text-zinc-500 font-medium">%</span>
             </div>
             <div class="w-full h-2 bg-zinc-100 rounded-full mt-3 overflow-hidden">
-                <div id="ai-conf-bar" class="h-full bg-emerald-400 rounded-full transition-all duration-500" style="width: 98%"></div>
+                <div id="ai-conf-bar" class="h-full {{ $isAiDisconnected ? 'bg-zinc-300' : 'bg-emerald-400' }} rounded-full transition-all duration-500" style="width: {{ $isAiDisconnected ? '0' : '98' }}%"></div>
             </div>
         </div>
 
@@ -118,13 +122,29 @@
 </div>
 
 <script>
+const AI_STALE_MS = 6000;
+
+function setAiDisconnected() {
+    const badge  = document.getElementById('ai-status-badge');
+    const confEl = document.getElementById('ai-confidence');
+    const confBar = document.getElementById('ai-conf-bar');
+
+    badge.className = 'inline-flex items-center gap-2 bg-zinc-100 text-zinc-500 border border-zinc-300 px-3 py-2 rounded-xl font-bold text-lg uppercase';
+    badge.innerHTML = '<div class="w-3 h-3 bg-zinc-400 rounded-full"></div>DISCONNECTED';
+    confEl.innerText = '—';
+    confBar.style.width = '0%';
+    confBar.className = 'h-full bg-zinc-300 rounded-full transition-all duration-500';
+}
+
 function fetchAIData() {
     fetch('/api/v1/dashboard/latest')
         .then(r => r.json())
         .then(data => {
-            if (!data.success) return;
+            if (!data.success) { setAiDisconnected(); return; }
             const pred = data.latestPrediction;
-            if (!pred) return;
+
+            const ageMs = pred?.predicted_at ? (new Date(data.server_time) - new Date(pred.predicted_at)) : Infinity;
+            if (!pred || ageMs > AI_STALE_MS) { setAiDisconnected(); return; }
 
             const status = pred.crossing_status || 'safe';
             const conf   = parseFloat(pred.confidence || 98).toFixed(1);
@@ -149,7 +169,8 @@ function fetchAIData() {
                 badge.innerHTML = '<div class="w-3 h-3 bg-emerald-500 rounded-full animate-pulse"></div>SAFE';
                 confBar.className = 'h-full bg-emerald-400 rounded-full transition-all duration-500';
             }
-        });
+        })
+        .catch(() => setAiDisconnected());
 }
 document.addEventListener('DOMContentLoaded', () => {
     fetchAIData();

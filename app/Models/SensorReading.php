@@ -9,6 +9,7 @@ class SensorReading extends Model
     protected $fillable = [
         'distance_cm',
         'distance_exit_cm',
+        'entry_side',
         'speed_cms',
         'event_type',
         'status',

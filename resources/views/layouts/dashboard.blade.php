@@ -109,9 +109,9 @@
              
              <div class="flex items-center gap-2 md:gap-4">
                  <!-- Status Badge -->
-                 <div class="bg-emerald-50 text-emerald-600 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-2 text-xs font-bold tracking-wide shadow-sm font-mono">
-                     <div class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse shadow-[0_0_5px_#10b981]"></div>
-                     STATUS: ONLINE
+                 <div id="global-status-badge" class="bg-emerald-50 text-emerald-600 border border-emerald-200 px-3 py-1.5 rounded-lg flex items-center gap-2 text-xs font-bold tracking-wide shadow-sm font-mono">
+                     <div id="global-status-dot" class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse shadow-[0_0_5px_#10b981]"></div>
+                     <span id="global-status-text">STATUS: ONLINE</span>
                  </div>
                  <!-- User Avatar Mock -->
                  <div class="w-9 h-9 rounded-full bg-zinc-200 border-2 border-white shadow-sm flex items-center justify-center">
